@@ -5,9 +5,9 @@
     This service will contain all the logic necessary for the integration
     with the SIP.
 */
+import {markRaw, proxy} from "@odoo/owl";
 import {_t} from "@web/core/l10n/translation";
 import {loadBundle} from "@web/core/assets";
-import {proxy} from "@odoo/owl";
 import {registry} from "@web/core/registry";
 
 /*
@@ -152,8 +152,10 @@ export class VoipAgent {
             );
             return;
         }
-        this.agent = agent;
-        this.registerer = new SIP.Registerer(agent);
+        // The SIP.js objects stay raw (see call()): SIP.js compares its own
+        // objects by identity, which a reactive wrapper breaks.
+        this.agent = markRaw(agent);
+        this.registerer = markRaw(new SIP.Registerer(agent));
         this.registerer.stateChange.addListener((state) =>
             this._onRegistererStateChange(state, generation)
         );
@@ -332,7 +334,7 @@ export class VoipAgent {
             onBye: this._onHanghup.bind(this),
             onCancel: this._onCancelInvitation.bind(this),
         };
-        this.session = session;
+        this.session = markRaw(session);
         this.isMuted = false;
         this.isHolded = false;
     }
@@ -421,6 +423,14 @@ export class VoipAgent {
         if (!number && partner) {
             phone_number = partner.phone;
         }
+        if (!phone_number) {
+            // Nothing to dial: no ringback, no call record (phone_number is
+            // required on voip.call)
+            this.notification.add(_t("There is no number to call."), {
+                type: "warning",
+            });
+            return;
+        }
         // The callee is being called: the ringback tone, not the dial tone
         this.playTone("ringbacktone");
         await this.createCall({
@@ -439,9 +449,16 @@ export class VoipAgent {
             // and the ICE of the browser starts with the one of the PBX: when
             // it waited for the 200, a callee answering after the ICE of the
             // PBX gave up (some seconds) behind a symmetric NAT got no audio.
-            this.session = new SIP.Inviter(this.agent, destination_number, {
-                earlyMedia: true,
-            });
+            // Kept raw: this agent is a reactive proxy, and an Inviter read
+            // through it is wrapped, as is every object it reads from itself.
+            // On the 200, SIP.js compares the early media dialog (read through
+            // the wrapper) with the confirmed one: they never matched, so it
+            // took the call for a fork and hung up (ACK + BYE 488).
+            this.session = markRaw(
+                new SIP.Inviter(this.agent, destination_number, {
+                    earlyMedia: true,
+                })
+            );
             this.session.delegate = {
                 onBye: this._onHanghup.bind(this),
             };
@@ -497,6 +514,12 @@ export class VoipAgent {
     }
     _onInviteAccepted() {
         if (!this.session) {
+            return;
+        }
+        if (this.session.state === SIP.SessionState.Terminated) {
+            // SIP.js calls onAccept even when it hung up the call itself (an
+            // answer it could not use): the call is over, not in progress.
+            this._onHanghup();
             return;
         }
         this.stopTone();

@@ -179,6 +179,7 @@ function setupAgent({
     }
     const inviters = [];
     class FakeInviter {
+        state = "Establishing";
         listeners = [];
         stateChange = {addListener: (listener) => this.listeners.push(listener)};
         sessionDescriptionHandler = {
@@ -204,6 +205,13 @@ function setupAgent({
             Initial: "Initial",
             Registered: "Registered",
             Unregistered: "Unregistered",
+            Terminated: "Terminated",
+        },
+        SessionState: {
+            Initial: "Initial",
+            Establishing: "Establishing",
+            Established: "Established",
+            Terminating: "Terminating",
             Terminated: "Terminated",
         },
         version: "test",
@@ -247,7 +255,7 @@ function setupAgent({
                 },
             },
             "mail.store": {
-                "voip.call": {insert: (call) => call},
+                "voip.call": {insert: (call) => ({...call, update: () => null})},
             },
         }
     );
@@ -587,4 +595,20 @@ test("an incoming session is kept raw", async () => {
     };
     await agent.onInvite(invitation);
     expect(agent.session).toBe(invitation);
+});
+
+test("a call already ended when its answer arrives does not stay in call", async () => {
+    // SIP.js still calls onAccept after it hung up the call itself
+    const {agent, inviters} = setupAgent();
+    spyAudio(agent);
+    let accepted = 0;
+    agent.voip.acceptCall = () => accepted++;
+    await agent.call({number: "947121791"});
+    const inviter = inviters[0];
+    inviter.state = "Terminated";
+    await inviter.requestDelegate.onAccept({});
+    await animationFrame();
+    expect(accepted).toBe(0);
+    expect(agent.voip.inCall).toBe(false);
+    expect(agent.session).toBe(false);
 });

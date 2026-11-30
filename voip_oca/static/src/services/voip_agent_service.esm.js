@@ -508,6 +508,12 @@ export class VoipAgent {
         if (!this.session) {
             return;
         }
+        if (this.session.state === SIP.SessionState.Terminated) {
+            // SIP.js calls onAccept even when it hung up the call itself (an
+            // answer it could not use): the call is over, not in progress.
+            this._onHanghup();
+            return;
+        }
         this.stopTone();
         this.voip.acceptCall();
     }

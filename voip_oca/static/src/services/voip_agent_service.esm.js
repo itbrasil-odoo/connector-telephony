@@ -62,6 +62,15 @@ export class VoipAgent {
             },
             logBuiltinEnabled: odoo.debug !== "",
             logLevel: odoo.debug === "" ? "error" : "debug",
+            sessionDescriptionHandlerFactoryOptions: {
+                // SIP.js answers a call (and sends an INVITE) only when every
+                // network interface finished its ICE candidates, or after this
+                // timeout (5 s by default). An interface without route to the
+                // STUN server (a VPN, Tailscale, IPv6) never finishes, so every
+                // call waited 5 s ringing. The PBX has a public address and does
+                // full ICE: the candidates of the first second are enough.
+                iceGatheringTimeout: 1000,
+            },
             transportOptions: {
                 server: this.voip.pbx_ws,
                 // Keep-alive helps TCP/NAT keep the socket open. SIP.js 0.21.2 does

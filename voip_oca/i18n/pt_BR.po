@@ -821,6 +821,12 @@ msgstr "Nome da atividade relacionada a esta chamada, se houver."
 
 #. module: voip_oca
 #. odoo-javascript
+#: code:addons/voip_oca/static/src/services/voip_agent_service.esm.js:0
+msgid "There is no number to call."
+msgstr "Não há número para ligar."
+
+#. module: voip_oca
+#. odoo-javascript
 #: code:addons/voip_oca/static/src/components/call/call.xml:0
 #: code:addons/voip_oca/static/src/components/transfer/transfer.xml:0
 msgid "Transfer"

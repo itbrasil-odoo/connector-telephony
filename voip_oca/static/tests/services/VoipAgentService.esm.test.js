@@ -612,3 +612,13 @@ test("a call already ended when its answer arrives does not stay in call", async
     expect(agent.voip.inCall).toBe(false);
     expect(agent.session).toBe(false);
 });
+
+test("calling without a number warns and does not ring", async () => {
+    const {agent, inviters, notifications} = setupAgent();
+    const audio = spyAudio(agent);
+    await agent.call({number: ""});
+    expect(audio.tones).toEqual([]);
+    expect(inviters).toHaveLength(0);
+    expect(agent.voip.inCall).not.toBe(true);
+    expect(notifications.at(-1)).toBe("There is no number to call.");
+});

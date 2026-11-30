@@ -423,6 +423,14 @@ export class VoipAgent {
         if (!number && partner) {
             phone_number = partner.phone;
         }
+        if (!phone_number) {
+            // Nothing to dial: no ringback, no call record (phone_number is
+            // required on voip.call)
+            this.notification.add(_t("There is no number to call."), {
+                type: "warning",
+            });
+            return;
+        }
         // The callee is being called: the ringback tone, not the dial tone
         this.playTone("ringbacktone");
         await this.createCall({

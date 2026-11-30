@@ -236,7 +236,7 @@ function setupAgent({
                 pbx_domain: "pbx.example.com",
                 status: "disconnected",
             },
-            multi_tab: {},
+            multi_tab: {isOnMainTab: () => false},
             orm: {call: async () => ({id: 1})},
             notification: {
                 add: (message, options) => {
@@ -246,7 +246,9 @@ function setupAgent({
                     }
                 },
             },
-            "mail.store": {"voip.call": {insert: (call) => call}},
+            "mail.store": {
+                "voip.call": {insert: (call) => call},
+            },
         }
     );
     after(() => agent.stop());
@@ -561,4 +563,28 @@ test("a ringing without session description keeps the ringback", async () => {
     inviters[0].requestDelegate.onProgress({message: {statusCode: 180, body: ""}});
     expect(audio.stops).toBe(0);
     expect(audio.remote).toBe(0);
+});
+
+test("the SIP objects are kept raw, out of the reactive agent", async () => {
+    // The agent is a reactive proxy: an object read from it comes back wrapped.
+    // SIP.js compares its dialogs by identity (the early media dialog of the
+    // 183 against the confirmed one of the 200), so a wrapped Inviter took
+    // the same dialog for a fork and hung up every answered call (BYE 488).
+    const {agent, agents, registerers, inviters} = setupAgent();
+    spyAudio(agent);
+    await animationFrame();
+    expect(agent.agent).toBe(agents.at(-1));
+    expect(agent.registerer).toBe(registerers.at(-1));
+    await agent.call({number: "947121791"});
+    expect(agent.session).toBe(inviters[0]);
+});
+
+test("an incoming session is kept raw", async () => {
+    const {agent} = setupAgent();
+    const invitation = {
+        remoteIdentity: {uri: {user: "947121791"}},
+        stateChange: {addListener: () => null},
+    };
+    await agent.onInvite(invitation);
+    expect(agent.session).toBe(invitation);
 });

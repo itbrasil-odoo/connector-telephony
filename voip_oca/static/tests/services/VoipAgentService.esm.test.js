@@ -622,3 +622,17 @@ test("calling without a number warns and does not ring", async () => {
     expect(agent.voip.inCall).not.toBe(true);
     expect(notifications.at(-1)).toBe("There is no number to call.");
 });
+
+test("does not wait the default 5 s of ICE gathering", async () => {
+    // SIP.js answers (and sends an INVITE) only when every interface finished
+    // its candidates, or after iceGatheringTimeout (5 s by default). A VPN or
+    // an interface without route to the STUN server never finishes: each call
+    // waited the 5 s. The PBX has a public address and does full ICE, so the
+    // candidates of the first second are enough.
+    const {agents} = setupAgent();
+    await animationFrame();
+    const timeout =
+        agents[0].options.sessionDescriptionHandlerFactoryOptions?.iceGatheringTimeout;
+    expect(timeout).toBeGreaterThan(0);
+    expect(timeout).toBeLessThan(5000);
+});
